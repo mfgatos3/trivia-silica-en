@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Silica Mysteries</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --red: #ff2d55;
+      --cyan: #00f5d4;
+      --yellow: #ffd60a;
+      --bg: #08090d;
+      --surface: #141720;
+      --border: rgba(255,255,255,0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Syne', sans-serif;
+      background: var(--bg);
+      color: #fff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── Canvas background ─── */
+    canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ─── Noise overlay ─── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+      opacity: 0.04;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── Layout ─── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 70px 24px 80px;
+    }
+
+    /* ─── Header ─── */
+    header {
+      text-align: center;
+      margin-bottom: 70px;
+    }
+
+    .lab-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(0,245,212,0.3);
+      border-radius: 999px;
+      padding: 6px 18px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--cyan);
+      letter-spacing: 3px;
+      margin-bottom: 24px;
+      animation: pulse-border 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse-border {
+      0%,100% { box-shadow: 0 0 0 0 rgba(0,245,212,0); }
+      50%      { box-shadow: 0 0 0 6px rgba(0,245,212,0.08); }
+    }
+
+    .dot-blink {
+      width: 6px; height: 6px;
+      background: var(--cyan);
+      border-radius: 50%;
+      animation: blink 1.4s step-end infinite;
+    }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(4rem, 10vw, 8rem);
+      line-height: 0.9;
+      letter-spacing: 2px;
+      background: linear-gradient(160deg, #ffffff 0%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 16px;
+    }
+
+    h1 span {
+      background: linear-gradient(90deg, var(--red), #ff9f0a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.8rem;
+      color: #475569;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    /* ─── Grid ─── */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+
+    /* ─── Card ─── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+      transition: transform 0.4s cubic-bezier(.23,1,.32,1),
+                  border-color 0.3s, box-shadow 0.4s;
+      position: relative;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+    }
+
+    .card:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 40px 80px rgba(0,0,0,0.5);
+    }
+
+    .card.red:hover { border-color: rgba(255,45,85,0.4); }
+    .card.cyan:hover { border-color: rgba(0,245,212,0.35); }
+
+    /* Top accent bar */
+    .card-accent {
+      height: 3px;
+      width: 100%;
+    }
+    .card.red  .card-accent { background: linear-gradient(90deg, var(--red), #ff9f0a); }
+    .card.cyan .card-accent { background: linear-gradient(90deg, var(--cyan), #3b82f6); }
+
+    .card-inner { padding: 36px 36px 32px; }
+
+    /* Mystery tag */
+    .mystery-tag {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card.red  .mystery-tag { color: var(--red); }
+    .card.cyan .mystery-tag { color: var(--cyan); }
+
+    .mystery-tag::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: currentColor;
+      opacity: 0.25;
+    }
+
+    /* Card title */
+    .card-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.4rem;
+      line-height: 1;
+      letter-spacing: 1px;
+      margin-bottom: 28px;
+      color: #f1f5f9;
+    }
+
+    /* ── CONTEXT BLOCK ── */
+    .context-block {
+      position: relative;
+      background: #1c2030;
+      border-radius: 14px;
+      padding: 20px 20px 20px 24px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .context-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .context-label svg { opacity: 0.7; }
+
+    .context-text {
+      font-size: 0.92rem;
+      color: #94a3b8;
+      line-height: 1.65;
+      font-style: italic;
+    }
+
+    /* ── QUESTION BLOCK ── */
+    .question-block {
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 30px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card.red  .question-block { background: rgba(255,45,85,0.15); border: 1px solid rgba(255,45,85,0.35); }
+    .card.cyan .question-block { background: rgba(0,245,212,0.1); border: 1px solid rgba(0,245,212,0.3); }
+
+    .question-block::before {
+      content: '?';
+      position: absolute;
+      right: -10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 8rem;
+      opacity: 0.05;
+      line-height: 1;
+    }
+
+    .question-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card.red  .question-label { color: var(--red); }
+    .card.cyan .question-label { color: var(--cyan); }
+
+    .question-label svg { flex-shrink: 0; }
+
+    .q-text {
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.4;
+      color: #f1f5f9;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── REVEAL BTN ── */
+    .reveal-btn {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      gap: 10px;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 28px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 0.82rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+    }
+
+    .card.red  .reveal-btn { background: var(--red); color: #fff; }
+    .card.cyan .reveal-btn { background: var(--cyan); color: #08090d; }
+
+    .reveal-btn:hover {
+      transform: scale(1.04);
+      filter: brightness(1.15);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    }
+
+    .btn-icon { font-size: 1rem; transition: transform 0.3s; }
+    .reveal-btn:hover .btn-icon { transform: rotate(90deg); }
+
+    /* ── ANSWER ── */
+    .answer {
+      display: none;
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      animation: slideUp 0.5s cubic-bezier(.23,1,.32,1) forwards;
+    }
+
+    @keyframes slideUp {
+      from { opacity:0; transform:translateY(14px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    .answer-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card.red  .answer-label { color: var(--red); }
+    .card.cyan .answer-label { color: var(--cyan); }
+
+    .answer-text {
+      font-size: 1rem;
+      color: #cbd5e1;
+      line-height: 1.65;
+    }
+
+    .answer-text .highlight {
+      font-weight: 800;
+      color: #fff;
+      border-bottom: 2px solid currentColor;
+      padding-bottom: 1px;
+    }
+
+    .card.red  .answer-text .highlight { border-color: var(--red); }
+    .card.cyan .answer-text .highlight { border-color: var(--cyan); }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 64px;
+      text-align: center;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      color: #1e293b;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    footer span { color: #334155; margin: 0 10px; }
+  </style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="wrapper">
+
+  <header>
+    <div class="lab-badge">
+      <div class="dot-blink"></div>
+      MOLECULAR LAB TRIVIA — LIVE
+    </div>
+    <h1>SILICA<br><span>SECRETS</span></h1>
+  </header>
+
+  <div class="grid">
+
+    <!-- ══ CARD 1 ══ -->
+    <div class="card red">
+      <div class="card-accent"></div>
+      <div class="card-inner">
+
+        <div class="mystery-tag">Mystery 01</div>
+        <div class="card-title">The "Secret" Superpower</div>
+
+        <!-- CONTEXT -->
+        <div class="context-block">
+          <div class="context-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Context
+          </div>
+          <p class="context-text">
+            Silica gel beads look like tiny, solid glass balls — but they are actually packed with thousands of microscopic tunnels. This porous structure is exactly what gives them their incredible moisture-trapping power.
+          </p>
+        </div>
+
+        <!-- QUESTION -->
+        <div class="question-block">
+          <div class="question-label">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            The Question
+          </div>
+          <p class="q-text">
+            If you could "unfold" all the internal surfaces inside just one gram of these beads, how much space would it cover?
+          </p>
+        </div>
+
+        <button class="reveal-btn" onclick="reveal(this)">
+          <span class="btn-icon">⚗</span> Reveal Answer
+        </button>
+
+        <div class="answer">
+          <div class="answer-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Scientific Truth
+          </div>
+          <p class="answer-text">
+            One gram of silica gel has a surface area of approximately <span class="highlight">700 square meters</span> — equivalent to a professional football field! That massive area allows it to trap moisture inside its tunnels through a process called <em>adsorption</em>.
+          </p>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ CARD 2 ══ -->
+    <div class="card cyan">
+      <div class="card-accent"></div>
+      <div class="card-inner">
+
+        <div class="mystery-tag">Mystery 02</div>
+        <div class="card-title">To Eat or Not to Eat?</div>
+
+        <!-- CONTEXT -->
+        <div class="context-block">
+          <div class="context-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Context
+          </div>
+          <p class="context-text">
+            Those little packets always say "DO NOT EAT" in big letters, creating a sense of danger. But how dangerous are they really?
+          </p>
+        </div>
+
+        <!-- QUESTION -->
+        <div class="question-block">
+          <div class="question-label">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            The Question
+          </div>
+          <p class="q-text">
+            According to the video, what is the main reason for that terrifying warning on the packets?
+          </p>
+        </div>
+
+        <button class="reveal-btn" onclick="reveal(this)">
+          <span class="btn-icon">🔬</span> Reveal Answer
+        </button>
+
+        <div class="answer">
+          <div class="answer-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Safety Fact
+          </div>
+          <p class="answer-text">
+            It's not poison! Silica gel is chemically inert. The warning exists because the packets and beads pose a serious <span class="highlight">choking hazard</span>. In some industrial cases, silica may contain cobalt chloride as a moisture indicator, which is toxic — but standard packets are dangerous primarily due to their size.
+          </p>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /grid -->
+
+  <footer>
+    CrystalMetrics
+    <span>·</span>
+    Forero
+    <span>·</span>
+    Homez
+    <span>·</span>
+    Caina
+  </footer>
+</div>
+
+<script>
+  /* ── Molecule canvas ── */
+  const canvas = document.getElementById('c');
+  const ctx    = canvas.getContext('2d');
+  let W, H, nodes = [];
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const COLORS = ['rgba(255,45,85,', 'rgba(0,245,212,', 'rgba(255,214,10,'];
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  for (let i = 0; i < 55; i++) {
+    nodes.push({
+      x: rand(0, 1), y: rand(0, 1),
+      vx: rand(-0.0003, 0.0003), vy: rand(-0.0003, 0.0003),
+      r: rand(2, 5),
+      col: COLORS[Math.floor(Math.random() * COLORS.length)],
+      alpha: rand(0.3, 0.8)
+    });
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    /* connections */
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j];
+        const dx = (a.x - b.x) * W, dy = (a.y - b.y) * H;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist < 160) {
+          ctx.beginPath();
+          ctx.moveTo(a.x * W, a.y * H);
+          ctx.lineTo(b.x * W, b.y * H);
+          ctx.strokeStyle = `rgba(255,255,255,${0.05 * (1 - dist/160)})`;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+      }
+    }
+
+    /* nodes */
+    nodes.forEach(n => {
+      n.x += n.vx; n.y += n.vy;
+      if (n.x < 0) n.x = 1;
+      if (n.x > 1) n.x = 0;
+      if (n.y < 0) n.y = 1;
+      if (n.y > 1) n.y = 0;
+
+      ctx.beginPath();
+      ctx.arc(n.x * W, n.y * H, n.r, 0, Math.PI * 2);
+      ctx.fillStyle = n.col + n.alpha + ')';
+      ctx.fill();
+    });
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+
+  /* ── Reveal ── */
+  function reveal(btn) {
+    btn.style.opacity = '0';
+    btn.style.transform = 'scale(0.9)';
+    btn.style.transition = 'opacity 0.3s, transform 0.3s';
+    setTimeout(() => {
+      btn.style.display = 'none';
+      const ans = btn.nextElementSibling;
+      ans.style.display = 'block';
+    }, 280);
+  }
+</script>
+</body>
+</html>
